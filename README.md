@@ -171,6 +171,6 @@ postgres/
 
 ## License
 
-No LICENSE file detected. Add a LICENSE to clarify project licensing.
+Released under the [MIT License](LICENSE) — © 2026 Kairosys.
 
 <!-- BEAUTIFIED -->
