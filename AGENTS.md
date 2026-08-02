@@ -2,18 +2,36 @@
 
 ## What lives here
 
-This is NOT the PostgreSQL source tree (no `src/`, no Makefile, not a git repo).
-It is a **local data + Kubernetes deployment** scaffold for a Postgres 18 stack:
+Local development scaffold for a PostgreSQL 18 + pgAdmin 4 stack running on Kind. No build system, no tests, no lint. Only `kubectl`/`kustomize` operations.
 
-```
-data/          ← live PG data dir (PG_VERSION, global/, pg_wal/…) — DO NOT EDIT MANUALLY while server runs
-k8s/           ← Kustomize/kubectl manifests that run the cluster locally (kind/minikube/Docker Desktop)
-  postgres-secret.yaml      POSTGRES_USER/PASSWORD Secret        ← gitignored (contains credentials)
-  pgadmin-secret.yaml       matching pgAdmin Secret              ← gitignored (misnamed; reuses key names)
-  postgres-statefulset.yaml Headless Service + StatefulSet + Namespace `furseal`
-data/18/docker/postgresql.conf, postmaster.pid, … ← runtime artifacts from a docker-mounted data dir at /mnt/workspaces/postgres/data
-.DS_Store      macOS Finder metadata (harmless noise)
-.gitignore     ignores the Secret YAMLs above so creds don't leak into VCS
+## Commands
+
+**Apply order** (mandatory — apply out of order causes `CreateContainerConfigError`):
+```bash
+kubectl apply -f k8s/postgres-statefulset.yaml    # Service + StatefulSet
+kubectl apply -f k8s/postgres-secret.yaml           # POSTGRES_USER/PASSWORD (envFrom ref)
+kubectl apply -f k8s/pgadmin-secret.yaml            # PGADMIN_DEFAULT_EMAIL/PASSWORD
+kubectl apply -f k8s/pgadmin-deployment.yaml        # Deployment + Ingress (depends on secret)
 ```
 
-No build system. No tests. No lint. `kubectl`/`kustomize` are the only tools that touch this repo meaningfully.**  verify** by `kubectl apply -f k8s/` and connecting via pgAdmin on `pgadmin.localhost` (Ingress) or port-forwarding the Service.
+**Tear down** (preserves `data/` on host):
+```bash
+kubectl delete -f k8s/pgadmin-deployment.yaml -f k8s/pgadmin-secret.yaml -f k8s/postgres-secret.yaml -f k8s/postgres-statefulset.yaml
+```
+
+**Restart Postgres only** (keeps data):
+```bash
+kubectl rollout restart statefulset/postgres
+```
+
+## Connectivity
+
+- Postgres DNS: `postgres.default.svc.cluster.local:5432`
+- pgAdmin web: `http://pgadmin.localhost` (add `127.0.0.1 pgadmin.localhost` to `/etc/hosts`)
+- Port-forward fallback: `kubectl port-forward svc/pgadmin 8080:80`
+
+## Gotchas
+
+- `k8s/*-secret.yaml` and `data/` are gitignored. Create/update these files locally from scratch — they won't be tracked.
+- `data/` is the live PG data directory mounted via `hostPath` → DO NOT EDIT while server runs.
+- Postgres image: `postgres:18-alpine`. pgAdmin: `dpage/pgadmin4:latest`.
