@@ -92,7 +92,15 @@ kubectl rollout restart statefulset/postgres
 ## Architecture
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '14px'}}}%%
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'fontSize': '14px',
+    'darkMode': true,
+    'lineColor': '#8B949E',
+    'textColor': '#E6EDF3'
+  }
+}}%%
 graph LR
     B[Browser<br/>pgAdmin UI] --> I[NGINX Ingress<br/>pgadmin.localhost]
     I --> P[pgAdmin 4<br/>Deployment :80]
