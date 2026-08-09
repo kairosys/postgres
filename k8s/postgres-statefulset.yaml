@@ -34,12 +34,21 @@ spec:
       containers:
         - name: postgres
           image: postgres:18-alpine
+          # Pass runtime configuration flags to set the logging timezone
+          args:
+            - "-c"
+            - "log_timezone=Asia/Hong_Kong"
+            - "-c"
+            - "TimeZone=Asia/Hong_Kong"
           ports:
             - containerPort: 5432
               name: postgres
           envFrom:
             - secretRef:
                 name: postgres-secret
+          env:
+            - name: TZ
+              value: "Asia/Hong_Kong"
           resources:
             requests:
               memory: "256Mi"

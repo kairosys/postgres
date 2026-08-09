@@ -26,12 +26,13 @@
 - **PostgreSQL 18** — Alpine image with persistent `hostPath` storage
 - **pgAdmin 4** — Web UI exposed via nginx Ingress at `pgadmin.localhost`
 - **Ordered deployment** — Mandatory apply sequence prevents `CreateContainerConfigError`
+- **Asia/Hong_Kong timezone** — Configured for both Postgres and pgAdmin
 - **Data survives restarts** — `data/` directory on host persists across pod cycles
 
 ## Quick Start
 
 ```bash
-# 1. Create secrets (gitignored — create locally)
+# 1. Ensure secrets exist (gitignored — create locally)
 # k8s/postgres-secret.yaml: POSTGRES_USER, POSTGRES_PASSWORD
 # k8s/pgadmin-secret.yaml: PGADMIN_DEFAULT_EMAIL, PGADMIN_DEFAULT_PASSWORD
 
@@ -84,6 +85,16 @@ graph LR
 
 Add `127.0.0.1 pgadmin.localhost` to `/etc/hosts` if not already present.
 
+## Configuration
+
+| Parameter | Postgres | pgAdmin |
+|-----------|----------|---------|
+| Image | `postgres:18-alpine` | `dpage/pgadmin4:latest` |
+| Timezone | `Asia/Hong_Kong` | `Asia/Hong_Kong` |
+| Memory | 256Mi req / 2048Mi lim | 128Mi req / 512Mi lim |
+| CPU | 100m req | — |
+| Storage | `hostPath` → `/mnt/workspaces/postgres/data` | — |
+
 ## Gotchas
 
 - **Apply order is mandatory** — secrets must exist before pods reference them
@@ -92,6 +103,6 @@ Add `127.0.0.1 pgadmin.localhost` to `/etc/hosts` if not already present.
 
 ## License
 
-[MIT](LICENSE) © 2026 Kairosys.
+[MIT](LICENSE) © 2026 Kevin Tsang (Kairosys).
 
 <!-- BEAUTIFIED -->
