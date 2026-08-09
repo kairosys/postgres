@@ -1,184 +1,97 @@
-<h1 align="center">PostgreSQL + pgAdmin Stack</h1>
+<h1 align="center">PostgreSQL on Kubernetes</h1>
+
 <p align="center">
-  <strong>Local development stack running PostgreSQL 18 and pgAdmin 4 on a Kind cluster via plain kubectl manifests.</strong>
+  <strong>Local development scaffold for PostgreSQL 18 + pgAdmin 4 on Kind.</strong>
   <br />
-  <em>Kubernetes · Kind · PostgreSQL 18 · pgAdmin 4 · NGINX Ingress</em>
+  <em>Zero-config deployment. Persistent data. No build system.</em>
 </p>
 
 <p align="center">
-  <a href="#quick-start"><img src="https://img.shields.io/badge/Quick_Start-4CAF50?style=for-the-badge" alt="Quick Start" /></a>
-</p>
-
-<p align="center">
-  <a href="https://docs.anthropic.com/en/docs/claude-code"><img src="https://img.shields.io/badge/Claude_Code-D97757?style=flat&logo=claude&logoColor=white" alt="Claude Code" /></a>
-  <a href="https://github.com/features/copilot"><img src="https://img.shields.io/badge/GitHub_Copilot-000000?style=flat&logo=github&logoColor=white" alt="GitHub Copilot" /></a>
-  <a href="https://cursor.sh"><img src="https://img.shields.io/badge/Cursor-000000?style=flat&logo=cursor&logoColor=white" alt="Cursor" /></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Quick%20Start-2196F3?style=for-the-badge" alt="Quick Start" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License" /></a>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Kubernetes-326CE5?style=flat&logo=kubernetes&logoColor=white" alt="Kubernetes" />
-  <img src="https://img.shields.io/badge/PostgreSQL-316192?style=flat&logo=postgresql&logoColor=white" alt="PostgreSQL" />
-  <img src="https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white" alt="Docker" />
-  <img src="https://img.shields.io/badge/Nginx-009639?style=flat&logo=nginx&logoColor=white" alt="Nginx" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/pgAdmin-%23222222?style=flat&logo=pgadmin&logoColor=white" alt="pgAdmin" />
+  <img src="https://img.shields.io/badge/Alpine-D70A53?style=flat&logo=alpinelinux&logoColor=white" alt="Alpine" />
+  <img src="https://img.shields.io/badge/nginx-%23009639.svg?style=flat&logo=nginx&logoColor=white" alt="nginx" />
 </p>
+
+---
 
 ## Features
 
-| Feature | Description |
-|---|---|
-| Persistent data | Postgres data lives in `./data/` on the host through a `hostPath` mount and survives restarts and teardown. |
-| Deterministic apply order | Secrets are applied before the workloads that consume them via `envFrom`, avoiding `CreateContainerConfigError`. |
-| Plain manifests | No build system or Dockerfiles — `kubectl apply -f k8s/` is the entire workflow. |
-| Local connectivity | Postgres is reachable via in-cluster DNS; pgAdmin runs behind an NGINX Ingress or a port-forward. |
-| Bounded resources | CPU and memory requests and limits are set on both the Postgres and pgAdmin workloads. |
+- **PostgreSQL 18** — Alpine image with persistent `hostPath` storage
+- **pgAdmin 4** — Web UI exposed via nginx Ingress at `pgadmin.localhost`
+- **Ordered deployment** — Mandatory apply sequence prevents `CreateContainerConfigError`
+- **Data survives restarts** — `data/` directory on host persists across pod cycles
 
 ## Quick Start
 
-### Prerequisites
-
-| Tool | Version | Notes |
-|---|---|---|
-| Kind | >= v0.23 | Mounts `./data/` into the node as `/mnt/workspaces/postgres/data` |
-| kubectl | >= 1.27 | Pointed at the correct kubeconfig/context |
-| NGINX Ingress | — | Already installed on the cluster (`ingressClassName: nginx`) |
-
-### Apply
-
-Apply the manifests in this exact order. Applying out of order causes `CreateContainerConfigError` because the Secrets must exist before pods reference them via `envFrom`.
-
 ```bash
-kubectl apply -f k8s/postgres-statefulset.yaml    # Service + StatefulSet
-kubectl apply -f k8s/postgres-secret.yaml           # POSTGRES_USER/PASSWORD (envFrom ref)
-kubectl apply -f k8s/pgadmin-secret.yaml            # PGADMIN_DEFAULT_EMAIL/PASSWORD
-kubectl apply -f k8s/pgadmin-deployment.yaml        # Deployment + Ingress (depends on secret)
-```
+# 1. Create secrets (gitignored — create locally)
+# k8s/postgres-secret.yaml: POSTGRES_USER, POSTGRES_PASSWORD
+# k8s/pgadmin-secret.yaml: PGADMIN_DEFAULT_EMAIL, PGADMIN_DEFAULT_PASSWORD
 
-### Validate
+# 2. Apply in mandatory order
+kubectl apply -f k8s/postgres-statefulset.yaml
+kubectl apply -f k8s/postgres-secret.yaml
+kubectl apply -f k8s/pgadmin-secret.yaml
+kubectl apply -f k8s/pgadmin-deployment.yaml
 
-```bash
-kubectl get secret,svc,endpoints,sts,pods
-```
-
-## Usage
-
-### Connect to PostgreSQL
-
-The password is the `POSTGRES_PASSWORD` value stored in the gitignored `k8s/postgres-secret.yaml`.
-
-```bash
-psql -h postgres.default.svc.cluster.local -U postgres -W
-```
-
-### Access pgAdmin through the Ingress
-
-```bash
-echo "127.0.0.1 pgadmin.localhost" | sudo tee -a /etc/hosts
-# open http://pgadmin.localhost
-```
-
-### Use the port-forward fallback
-
-```bash
-kubectl port-forward svc/pgadmin 8080:80
-# open http://localhost:8080
-```
-
-### Restart Postgres without losing data
-
-```bash
-kubectl rollout restart statefulset/postgres
+# 3. Access pgAdmin at http://pgadmin.localhost
 ```
 
 ## Architecture
 
 ```mermaid
-%%{init: {
-  'theme': 'base',
-  'themeVariables': {
-    'fontSize': '14px',
-    'darkMode': true,
-    'lineColor': '#8B949E',
-    'textColor': '#E6EDF3'
-  }
-}}%%
 graph LR
-    B[Browser<br/>pgAdmin UI] --> I[NGINX Ingress<br/>pgadmin.localhost]
-    I --> P[pgAdmin 4<br/>Deployment :80]
-    P --> S[postgres.default.svc.cluster.local<br/>Headless Service :5432]
-    C[psql / Client] --> S
-    S --> D[PostgreSQL 18<br/>StatefulSet :5432]
-    D --> V[(Host Volume<br/>./data)]
+    A["Browser<br/>(pgadmin.localhost)"] --> B["nginx Ingress"]
+    B --> C["pgAdmin Service :80"]
+    C --> D["pgAdmin Pod<br/>(dpage/pgadmin4)"]
+    D -->|"5432"| E["postgres Service<br/>(headless)"]
+    E --> F["postgres Pod<br/>(postgres:18-alpine)"]
+    F -->|"hostPath"| G["data/<br/>(host mount)"]
 
-    classDef client fill:#3B82F6,stroke:#2563EB,color:#fff,stroke-width:2px
-    classDef gateway fill:#F59E0B,stroke:#D97706,color:#fff,stroke-width:2px
-    classDef service fill:#10B981,stroke:#059669,color:#fff,stroke-width:2px
-    classDef data fill:#8B5CF6,stroke:#7C3AED,color:#fff,stroke-width:2px
+    classDef client fill:#F43F5E,stroke:#F43F5E,stroke-width:2px,color:#fff
+    classDef gateway fill:#FB8500,stroke:#FB8500,stroke-width:2px,color:#fff
+    classDef service fill:#3B82F6,stroke:#3B82F6,stroke-width:2px,color:#fff
+    classDef data fill:#10B981,stroke:#10B981,stroke-width:2px,color:#fff
 
-    class B,C client
-    class I gateway
-    class P,S,D service
-    class V data
+    class A client
+    class B gateway
+    class C,D service
+    class E,F,G data
 ```
 
-## Configuration
+## Commands
 
-### Environment Variables
+| Action | Command |
+|--------|---------|
+| Deploy | See Quick Start (ordered apply) |
+| Tear down | `kubectl delete -f k8s/pgadmin-deployment.yaml -f k8s/pgadmin-secret.yaml -f k8s/postgres-secret.yaml -f k8s/postgres-statefulset.yaml` |
+| Restart Postgres | `kubectl rollout restart statefulset/postgres` |
+| Port-forward pgAdmin | `kubectl port-forward svc/pgadmin 8080:80` |
 
-The workloads consume credentials through `envFrom`. The manifests `k8s/*-secret.yaml` are gitignored, so create them locally from scratch — values are never committed.
+## Connectivity
 
-| Variable | Description | Default |
-|---|---|---|
-| `POSTGRES_USER` | Postgres superuser created on first start | `postgres` |
-| `POSTGRES_PASSWORD` | Password for the Postgres user | — |
-| `PGADMIN_DEFAULT_EMAIL` | Email used to sign in to pgAdmin | — |
-| `PGADMIN_DEFAULT_PASSWORD` | Password used to sign in to pgAdmin | — |
+| Service | Address |
+|---------|---------|
+| Postgres (cluster DNS) | `postgres.default.svc.cluster.local:5432` |
+| pgAdmin (web) | `http://pgadmin.localhost` |
 
-## Project Structure
+Add `127.0.0.1 pgadmin.localhost` to `/etc/hosts` if not already present.
 
-```
-postgres/
-├── k8s/                               # kubectl manifests
-│   ├── postgres-statefulset.yaml      # Headless Service + StatefulSet
-│   ├── postgres-secret.yaml           # Postgres credentials (gitignored)
-│   ├── pgadmin-deployment.yaml        # Deployment + ClusterIP Service + Ingress
-│   └── pgadmin-secret.yaml            # pgAdmin credentials (gitignored)
-├── data/                              # LIVE Postgres runtime dir (hostPath) — do not edit while the server runs
-├── AGENTS.md                          # Workspace conventions
-└── .gitignore                         # Ignores k8s/*-secret.yaml and data/
-```
+## Gotchas
 
-## Tech Stack
-
-### Database
-
-| Technology | Purpose |
-|---|---|
-| PostgreSQL 18 | Primary database (`postgres:18-alpine`) |
-
-### Administration
-
-| Technology | Purpose |
-|---|---|
-| pgAdmin 4 | Web-based database administration UI (`dpage/pgadmin4:latest`) |
-
-### Infrastructure
-
-| Technology | Purpose |
-|---|---|
-| Kubernetes | Workload orchestration (StatefulSet, Deployment, Service, Ingress) |
-| Kind | Local cluster runtime |
-| NGINX Ingress | Cluster ingress for pgAdmin |
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/your-feature`)
-3. Commit your changes (`git commit -m 'feat: add your feature'`)
-4. Push to the branch (`git push origin feature/your-feature`)
-5. Open a Pull Request
+- **Apply order is mandatory** — secrets must exist before pods reference them
+- `k8s/*-secret.yaml`, `k8s/*-external-ingress.yaml`, and `data/` are gitignored
+- `data/` is a live `hostPath` mount — do not edit while Postgres is running
 
 ## License
 
-Released under the [MIT License](LICENSE) — © 2026 Kairosys.
+[MIT](LICENSE) © 2026 Kairosys.
 
 <!-- BEAUTIFIED -->

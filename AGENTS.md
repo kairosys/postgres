@@ -32,6 +32,6 @@ kubectl rollout restart statefulset/postgres
 
 ## Gotchas
 
-- `k8s/*-secret.yaml` and `data/` are gitignored. Create/update these files locally from scratch — they won't be tracked.
+- `k8s/*-secret.yaml`, `k8s/*-external-ingress.yaml`, and `data/` are gitignored. Create/update these files locally from scratch — they won't be tracked.
 - `data/` is the live PG data directory mounted via `hostPath` → DO NOT EDIT while server runs.
 - Postgres image: `postgres:18-alpine`. pgAdmin: `dpage/pgadmin4:latest`.
