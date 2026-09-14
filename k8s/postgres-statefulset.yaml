@@ -33,7 +33,8 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: postgres:18-alpine
+          image: localhost/postgres-pgvector:18.4-alpine-vector0.8.6
+          imagePullPolicy: IfNotPresent
           # Pass runtime configuration flags to set the logging timezone
           args:
             - "-c"

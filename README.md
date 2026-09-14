@@ -3,7 +3,7 @@
 <p align="center">
   <strong>Local development scaffold for PostgreSQL 18 + pgAdmin 4 on Kind.</strong>
   <br />
-  <em>Zero-config deployment. Persistent data. No build system.</em>
+  <em>Alpine with pgvector. Persistent data.</em>
 </p>
 
 <p align="center">
@@ -36,13 +36,18 @@
 # k8s/postgres-secret.yaml: POSTGRES_USER, POSTGRES_PASSWORD
 # k8s/pgadmin-secret.yaml: PGADMIN_DEFAULT_EMAIL, PGADMIN_DEFAULT_PASSWORD
 
-# 2. Apply in mandatory order
+# 2. Build and load the custom image (Podman-backed Kind)
+podman build -t localhost/postgres-pgvector:18.4-alpine-vector0.8.6 .
+podman save --format docker-archive -o /tmp/postgres-pgvector-18.4.tar localhost/postgres-pgvector:18.4-alpine-vector0.8.6
+kind load image-archive /tmp/postgres-pgvector-18.4.tar --name mac-studio
+
+# 3. Apply in mandatory order
 kubectl apply -f k8s/postgres-statefulset.yaml
 kubectl apply -f k8s/postgres-secret.yaml
 kubectl apply -f k8s/pgadmin-secret.yaml
 kubectl apply -f k8s/pgadmin-deployment.yaml
 
-# 3. Access pgAdmin at http://pgadmin.localhost
+# 4. Access pgAdmin at http://pgadmin.localhost
 ```
 
 ## Architecture
@@ -53,7 +58,7 @@ graph LR
     B --> C["pgAdmin Service :80"]
     C --> D["pgAdmin Pod<br/>(dpage/pgadmin4)"]
     D -->|"5432"| E["postgres Service<br/>(headless)"]
-    E --> F["postgres Pod<br/>(postgres:18-alpine)"]
+    E --> F["postgres Pod<br/>(Alpine + pgvector)"]
     F -->|"hostPath"| G["data/<br/>(host mount)"]
 
     classDef client fill:#F43F5E,stroke:#F43F5E,stroke-width:2px,color:#fff
@@ -89,11 +94,31 @@ Add `127.0.0.1 pgadmin.localhost` to `/etc/hosts` if not already present.
 
 | Parameter | Postgres | pgAdmin |
 |-----------|----------|---------|
-| Image | `postgres:18-alpine` | `dpage/pgadmin4:latest` |
+| Image | `localhost/postgres-pgvector:18.4-alpine-vector0.8.6` | `dpage/pgadmin4:latest` |
 | Timezone | `Asia/Hong_Kong` | `Asia/Hong_Kong` |
 | Memory | 256Mi req / 2048Mi lim | 128Mi req / 512Mi lim |
 | CPU | 100m req | — |
 | Storage | `hostPath` → `/mnt/workspaces/postgres/data` | — |
+
+## pgvector
+
+The Dockerfile pins the existing PostgreSQL 18.4 Alpine base by digest and builds
+pgvector 0.8.6 with LLVM 21 in a separate stage. Only the extension artifacts are
+copied into the runtime image. The build context excludes data and secrets.
+
+After rebuilding, load the image into every Kind node before applying the
+StatefulSet. The cluster name above is `mac-studio`; adapt it for other clusters.
+Use a new image tag for upgrades and update the manifest to match.
+
+Enable pgvector separately in each database that needs it:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+SELECT extversion FROM pg_extension WHERE extname = 'vector';
+```
+
+Installing the image alone does not enable the extension in existing databases.
+The existing `/var/lib/postgresql` data mount is preserved during rollout.
 
 ## Gotchas
 
