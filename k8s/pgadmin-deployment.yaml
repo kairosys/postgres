@@ -39,7 +39,7 @@ spec:
               value: "Asia/Hong_Kong"
           resources:
             requests:
-              memory: "128Mi"
+              memory: "256Mi"
             limits:
               memory: "512Mi"
 ---

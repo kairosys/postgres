@@ -96,7 +96,7 @@ Add `127.0.0.1 pgadmin.localhost` to `/etc/hosts` if not already present.
 |-----------|----------|---------|
 | Image | `localhost/postgres-pgvector:18.4-alpine-vector0.8.6` | `dpage/pgadmin4:latest` |
 | Timezone | `Asia/Hong_Kong` | `Asia/Hong_Kong` |
-| Memory | 256Mi req / 2048Mi lim | 128Mi req / 512Mi lim |
+| Memory | 256Mi req / 2048Mi lim | 256Mi req / 512Mi lim |
 | CPU | 100m req | — |
 | Storage | `hostPath` → `/mnt/workspaces/postgres/data` | — |
 
