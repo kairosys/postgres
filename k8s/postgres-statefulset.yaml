@@ -52,10 +52,11 @@ spec:
               value: "Asia/Hong_Kong"
           resources:
             requests:
-              memory: "256Mi"
               cpu: "100m"
+              memory: "256Mi"
             limits:
-              memory: "2048Mi"
+              cpu: "500m"
+              memory: "512Gi"
           volumeMounts:
             - name: postgres-data
               mountPath: /var/lib/postgresql
